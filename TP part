@@ -1,0 +1,276 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Clean up previous UI if respawning/re-running
+local existingGui = playerGui:FindFirstChild("RandomTargetTeleporterGui")
+if existingGui then
+	existingGui:Destroy()
+end
+
+-- ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "RandomTargetTeleporterGui"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+-- Small Black Draggable Button (Opens/Closes Menu)
+local toggleMenuBtn = Instance.new("TextButton")
+toggleMenuBtn.Name = "MenuToggleButton"
+toggleMenuBtn.Size = UDim2.fromOffset(44, 44)
+toggleMenuBtn.Position = UDim2.new(0, 20, 0.5, -22)
+toggleMenuBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+toggleMenuBtn.BorderSizePixel = 0
+toggleMenuBtn.Text = "TP"
+toggleMenuBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleMenuBtn.Font = Enum.Font.GothamBold
+toggleMenuBtn.TextSize = 14
+toggleMenuBtn.Active = true
+toggleMenuBtn.Parent = screenGui
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 10)
+btnCorner.Parent = toggleMenuBtn
+
+local btnStroke = Instance.new("UIStroke")
+btnStroke.Color = Color3.fromRGB(60, 60, 60)
+btnStroke.Thickness = 1
+btnStroke.Parent = toggleMenuBtn
+
+-- Menu Frame
+local menuFrame = Instance.new("Frame")
+menuFrame.Name = "TeleporterMenu"
+menuFrame.Size = UDim2.fromOffset(230, 145)
+menuFrame.Position = UDim2.new(0, 74, 0.5, -72)
+menuFrame.BackgroundColor3 = Color3.fromRGB(22, 22, 24)
+menuFrame.BorderSizePixel = 0
+menuFrame.Visible = false
+menuFrame.Parent = screenGui
+
+local menuCorner = Instance.new("UICorner")
+menuCorner.CornerRadius = UDim.new(0, 10)
+menuCorner.Parent = menuFrame
+
+local menuStroke = Instance.new("UIStroke")
+menuStroke.Color = Color3.fromRGB(55, 55, 60)
+menuStroke.Thickness = 1
+menuStroke.Parent = menuFrame
+
+-- Title Label
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -16, 0, 24)
+titleLabel.Position = UDim2.fromOffset(8, 6)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "TARGET TELEPORTER"
+titleLabel.TextColor3 = Color3.fromRGB(220, 220, 225)
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextSize = 12
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = menuFrame
+
+-- Name Input TextBox
+local nameBox = Instance.new("TextBox")
+nameBox.Name = "TargetNameBox"
+nameBox.Size = UDim2.new(1, -16, 0, 34)
+nameBox.Position = UDim2.fromOffset(8, 36)
+nameBox.BackgroundColor3 = Color3.fromRGB(35, 35, 40)
+nameBox.BorderSizePixel = 0
+nameBox.Text = ""
+nameBox.PlaceholderText = "Enter Part / Model / Mesh name..."
+nameBox.PlaceholderColor3 = Color3.fromRGB(130, 130, 140)
+nameBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+nameBox.Font = Enum.Font.Gotham
+nameBox.TextSize = 13
+nameBox.ClearTextOnFocus = false
+nameBox.Parent = menuFrame
+
+local boxCorner = Instance.new("UICorner")
+boxCorner.CornerRadius = UDim.new(0, 7)
+boxCorner.Parent = nameBox
+
+-- Start / Stop Toggle Button
+local startStopBtn = Instance.new("TextButton")
+startStopBtn.Name = "StartStopButton"
+startStopBtn.Size = UDim2.new(1, -16, 0, 34)
+startStopBtn.Position = UDim2.fromOffset(8, 78)
+startStopBtn.BackgroundColor3 = Color3.fromRGB(45, 130, 75)
+startStopBtn.BorderSizePixel = 0
+startStopBtn.Text = "START"
+startStopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+startStopBtn.Font = Enum.Font.GothamBold
+startStopBtn.TextSize = 13
+startStopBtn.Parent = menuFrame
+
+local startStopCorner = Instance.new("UICorner")
+startStopCorner.CornerRadius = UDim.new(0, 7)
+startStopCorner.Parent = startStopBtn
+
+-- Status Label
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -16, 0, 18)
+statusLabel.Position = UDim2.fromOffset(8, 118)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Idle"
+statusLabel.TextColor3 = Color3.fromRGB(160, 160, 170)
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextSize = 11
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Parent = menuFrame
+
+-- Draggable Logic for Small Black Button (supports Mouse & Touch)
+do
+	local dragging = false
+	local dragInput = nil
+	local dragStart = nil
+	local startPos = nil
+	local movedDistance = 0
+
+	local function updatePosition(input)
+		local delta = input.Position - dragStart
+		movedDistance += delta.Magnitude
+		local newX = math.clamp(startPos.X.Offset + delta.X, 0, math.max(0, screenGui.AbsoluteSize.X - toggleMenuBtn.AbsoluteSize.X))
+		local newY = math.clamp(startPos.Y.Offset + delta.Y, 0, math.max(0, screenGui.AbsoluteSize.Y - toggleMenuBtn.AbsoluteSize.Y))
+		toggleMenuBtn.Position = UDim2.new(startPos.X.Scale, newX, startPos.Y.Scale, newY)
+		menuFrame.Position = UDim2.fromOffset(newX + toggleMenuBtn.AbsoluteSize.X + 8, newY)
+	end
+
+	toggleMenuBtn.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragInput = input
+			dragStart = input.Position
+			startPos = toggleMenuBtn.Position
+			movedDistance = 0
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	toggleMenuBtn.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input == dragInput then
+			updatePosition(input)
+		end
+	end)
+
+	-- Open/Close menu on click (only if not dragged significantly)
+	toggleMenuBtn.MouseButton1Click:Connect(function()
+		if movedDistance < 6 then
+			menuFrame.Visible = not menuFrame.Visible
+		end
+	end)
+end
+
+-- Helper: Get world CFrame from any physical BasePart, Model, or PVInstance
+local function getTargetCFrame(instance: Instance): CFrame?
+	if instance:IsA("BasePart") then
+		return instance.CFrame * CFrame.new(0, instance.Size.Y * 0.5 + 3, 0)
+	elseif instance:IsA("Model") then
+		local pivot = instance:GetPivot()
+		local _, size = instance:GetBoundingBox()
+		return pivot * CFrame.new(0, size.Y * 0.5 + 3, 0)
+	elseif instance:IsA("PVInstance") then
+		return instance:GetPivot() * CFrame.new(0, 3, 0)
+	end
+	return nil
+end
+
+-- Helper: Collect all matching physical instances in workspace
+local function findMatchingTargets(targetName: string): { PVInstance }
+	local matches = {}
+	for _, desc in ipairs(workspace:GetDescendants()) do
+		if desc.Name == targetName and desc:IsA("PVInstance") then
+			-- Skip character limbs unless explicitly desired
+			if not desc:IsDescendantOf(player.Character or workspace) then
+				if getTargetCFrame(desc) then
+					table.insert(matches, desc)
+				end
+			end
+		end
+	end
+	return matches
+end
+
+-- Teleport Loop State
+local running = false
+local elapsed = 0
+local INTERVAL = 0.8
+
+local function setRunningState(state: boolean)
+	running = state
+	elapsed = INTERVAL -- Trigger immediately on start
+	if running then
+		startStopBtn.Text = "STOP"
+		startStopBtn.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
+		statusLabel.Text = "Looping every 0.8s..."
+	else
+		startStopBtn.Text = "START"
+		startStopBtn.BackgroundColor3 = Color3.fromRGB(45, 130, 75)
+		statusLabel.Text = "Stopped"
+	end
+end
+
+startStopBtn.MouseButton1Click:Connect(function()
+	if running then
+		setRunningState(false)
+		return
+	end
+
+	local targetName = nameBox.Text
+	if targetName == "" then
+		statusLabel.Text = "Enter a name first."
+		return
+	end
+
+	setRunningState(true)
+end)
+
+RunService.Heartbeat:Connect(function(dt: number)
+	if not running then
+		return
+	end
+
+	elapsed += dt
+	if elapsed < INTERVAL then
+		return
+	end
+	elapsed -= INTERVAL
+
+	local character = player.Character
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not character or not rootPart then
+		return
+	end
+
+	local targetName = nameBox.Text
+	if targetName == "" then
+		statusLabel.Text = "Name is empty."
+		return
+	end
+
+	local matches = findMatchingTargets(targetName)
+	if #matches == 0 then
+		statusLabel.Text = string.format("No '%s' found in Workspace", targetName)
+		return
+	end
+
+	local chosen = matches[math.random(1, #matches)]
+	local destCFrame = getTargetCFrame(chosen)
+	if destCFrame then
+		character:PivotTo(destCFrame)
+		statusLabel.Text = string.format("TP'd to '%s' (%d found)", targetName, #matches)
+	end
+end)
