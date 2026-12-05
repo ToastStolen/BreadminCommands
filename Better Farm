@@ -1,0 +1,409 @@
+-- LocalScript: place in StarterPlayer > StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local connections = {}
+local function connect(signal, fn)
+	local c = signal:Connect(fn)
+	table.insert(connections, c)
+	return c
+end
+
+local function tween(obj, time, props, style, direction)
+	local t = TweenService:Create(obj, TweenInfo.new(time, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out), props)
+	t:Play()
+	return t
+end
+
+local function make(class, props, parent)
+	local obj = Instance.new(class)
+	for k, v in pairs(props) do
+		obj[k] = v
+	end
+	obj.Parent = parent
+	return obj
+end
+
+local function corner(obj, radius)
+	make("UICorner", { CornerRadius = radius or UDim.new(0, 8) }, obj)
+end
+
+local BLACK = Color3.fromRGB(15, 15, 15)
+local DARK = Color3.fromRGB(35, 35, 35)
+local WHITE = Color3.new(1, 1, 1)
+local GREEN = Color3.fromRGB(40, 150, 70)
+local RED = Color3.fromRGB(180, 50, 50)
+
+local gui = make("ScreenGui", {
+	Name = "TeleportMenu",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, playerGui)
+
+---------------- UI ----------------
+local circle = make("TextButton", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0, 50, 0.5, 0),
+	Size = UDim2.fromOffset(46, 46),
+	BackgroundColor3 = BLACK,
+	Text = "",
+	Visible = false,
+}, gui)
+corner(circle, UDim.new(1, 0))
+make("UIStroke", { Color = WHITE, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, circle)
+local circleScale = make("UIScale", { Scale = 0 }, circle)
+
+local menu = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0), -- top stays still when the menu grows
+	Position = UDim2.new(0.5, 0, 0.5, -100),
+	Size = UDim2.fromOffset(260, 200),
+	BackgroundColor3 = BLACK,
+	Visible = false,
+	Active = true,
+}, gui)
+corner(menu, UDim.new(0, 12))
+make("UIStroke", { Color = Color3.fromRGB(90, 90, 90) }, menu)
+local menuScale = make("UIScale", { Scale = 0 }, menu)
+
+local titleBar = make("TextLabel", {
+	Position = UDim2.fromOffset(12, 0),
+	Size = UDim2.new(1, -90, 0, 38),
+	BackgroundTransparency = 1,
+	Text = "Teleport Menu",
+	TextColor3 = WHITE,
+	Font = Enum.Font.GothamBold,
+	TextSize = 15,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Active = true,
+}, menu)
+
+local function topButton(text, xOffset, color)
+	local b = make("TextButton", {
+		Position = UDim2.new(1, xOffset, 0, 6),
+		Size = UDim2.fromOffset(28, 26),
+		BackgroundColor3 = color,
+		Text = text,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+	}, menu)
+	corner(b)
+	return b
+end
+local minimizeButton = topButton("-", -68, DARK)
+local closeButton = topButton("X", -36, RED)
+
+local function textBox(y, placeholder)
+	local box = make("TextBox", {
+		Position = UDim2.fromOffset(12, y),
+		Size = UDim2.new(1, -24, 0, 36),
+		BackgroundColor3 = DARK,
+		Text = "",
+		PlaceholderText = placeholder,
+		TextColor3 = WHITE,
+		Font = Enum.Font.Gotham,
+		TextSize = 14,
+		ClearTextOnFocus = false,
+	}, menu)
+	corner(box)
+	return box
+end
+local searchBox = textBox(46, "Search username / display name")
+local numberBox = textBox(92, "Distance behind (e.g. 3.5)")
+
+local toggleButton = make("TextButton", {
+	Position = UDim2.fromOffset(12, 144),
+	Size = UDim2.new(1, -24, 0, 42),
+	BackgroundColor3 = DARK,
+	Text = "Teleport: OFF",
+	TextColor3 = WHITE,
+	Font = Enum.Font.GothamBold,
+	TextSize = 15,
+}, menu)
+corner(toggleButton)
+
+local suggestions = make("ScrollingFrame", {
+	Position = UDim2.fromOffset(12, 84),
+	Size = UDim2.new(1, -24, 0, 0),
+	BackgroundColor3 = Color3.fromRGB(25, 25, 25),
+	BorderSizePixel = 0,
+	ScrollBarThickness = 4,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	Visible = false,
+	ZIndex = 10,
+}, menu)
+make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, suggestions)
+
+---------------- Smart search ----------------
+local selectedPlayer = nil
+local pasting = false
+
+-- Lower score = closer match. nil = no match.
+local function score(name, query)
+	name = name:lower()
+	if name == query then return 0 end
+	local at = name:find(query, 1, true)
+	if at == 1 then return 1 + #name / 100 end
+	if at then return 2 + at / 100 end
+	return nil
+end
+
+local function findMatches(text)
+	local query = text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+	local results = {}
+	if query == "" then return results end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player then
+			local u = score(p.Name, query)
+			local d = score(p.DisplayName, query)
+			if u or d then
+				local useDisplay = d ~= nil and (u == nil or d < u)
+				table.insert(results, {
+					player = p,
+					score = useDisplay and d or u,
+					paste = useDisplay and p.DisplayName or p.Name,
+				})
+			end
+		end
+	end
+	table.sort(results, function(a, b) return a.score < b.score end)
+	return results
+end
+
+-- Grows the menu and pushes the lower controls down to make room
+local function setSuggestionHeight(height)
+	suggestions.Size = UDim2.new(1, -24, 0, height)
+	suggestions.Visible = height > 0
+	menu.Size = UDim2.fromOffset(260, 200 + height)
+	numberBox.Position = UDim2.fromOffset(12, 92 + height)
+	toggleButton.Position = UDim2.fromOffset(12, 144 + height)
+end
+
+local function clearSuggestions()
+	for _, child in ipairs(suggestions:GetChildren()) do
+		if child:IsA("TextButton") then child:Destroy() end
+	end
+	setSuggestionHeight(0)
+end
+
+local function showSuggestions()
+	clearSuggestions()
+	local results = findMatches(searchBox.Text)
+	for i, result in ipairs(results) do
+		local p = result.player
+		local button = make("TextButton", {
+			LayoutOrder = i,
+			Size = UDim2.new(1, -4, 0, 30),
+			BackgroundColor3 = DARK,
+			BorderSizePixel = 0,
+			Text = p.DisplayName .. "  (@" .. p.Name .. ")",
+			TextColor3 = WHITE,
+			Font = Enum.Font.Gotham,
+			TextSize = 13,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, suggestions)
+		button.Activated:Connect(function()
+			pasting = true
+			searchBox.Text = result.paste
+			pasting = false
+			selectedPlayer = p
+			clearSuggestions()
+		end)
+	end
+	if #results > 0 then
+		setSuggestionHeight(math.min(#results, 3) * 32)
+	end
+end
+
+connect(searchBox:GetPropertyChangedSignal("Text"), function()
+	if pasting then return end
+	selectedPlayer = nil
+	showSuggestions()
+end)
+
+---------------- Numbers only ----------------
+connect(numberBox:GetPropertyChangedSignal("Text"), function()
+	local clean = numberBox.Text:gsub("[^%d%.]", "")
+	local firstDot = clean:find(".", 1, true)
+	if firstDot then
+		clean = clean:sub(1, firstDot) .. clean:sub(firstDot + 1):gsub("%.", "")
+	end
+	if clean ~= numberBox.Text then
+		numberBox.Text = clean
+	end
+end)
+
+---------------- Teleport toggle ----------------
+local teleportConnection = nil
+
+local function stopTeleport()
+	if teleportConnection then
+		teleportConnection:Disconnect()
+		teleportConnection = nil
+	end
+	toggleButton.Text = "Teleport: OFF"
+	toggleButton.BackgroundColor3 = DARK
+end
+
+local function flash(message)
+	toggleButton.Text = message
+	task.delay(1.2, function()
+		if gui.Parent and not teleportConnection then
+			toggleButton.Text = "Teleport: OFF"
+		end
+	end)
+end
+
+local function startTeleport()
+	local target = selectedPlayer
+	if not target then
+		local best = findMatches(searchBox.Text)[1]
+		target = best and best.player
+	end
+	if not target then return flash("Player not found") end
+	if not tonumber(numberBox.Text) then return flash("Enter a number") end
+
+	clearSuggestions()
+	toggleButton.Text = "Teleport: ON"
+	toggleButton.BackgroundColor3 = GREEN
+
+	teleportConnection = RunService.Heartbeat:Connect(function()
+		if target.Parent ~= Players then return stopTeleport() end
+
+		local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local theirRoot = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+		local distance = tonumber(numberBox.Text)
+		if not (myRoot and theirRoot and distance) then return end
+
+		-- +Z is behind; keeping their rotation means you face their back
+		myRoot.CFrame = theirRoot.CFrame * CFrame.new(0, 0, distance)
+		myRoot.AssemblyLinearVelocity = Vector3.zero
+		myRoot.AssemblyAngularVelocity = Vector3.zero
+	end)
+end
+
+connect(toggleButton.Activated, function()
+	if teleportConnection then stopTeleport() else startTeleport() end
+end)
+
+---------------- Dragging ----------------
+local function makeDraggable(handle, target)
+	local state = { moved = false }
+	local dragInput, startPos, startTarget
+
+	connect(handle.InputBegan, function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput, startPos, startTarget = input, input.Position, target.Position
+			state.moved = false
+		end
+	end)
+
+	connect(UserInputService.InputChanged, function(input)
+		if not dragInput then return end
+		local isMouse = dragInput.UserInputType == Enum.UserInputType.MouseButton1
+			and input.UserInputType == Enum.UserInputType.MouseMovement
+		if isMouse or input == dragInput then
+			local delta = input.Position - startPos
+			if delta.Magnitude > 6 then state.moved = true end
+			if state.moved then
+				target.Position = UDim2.new(
+					startTarget.X.Scale, startTarget.X.Offset + delta.X,
+					startTarget.Y.Scale, startTarget.Y.Offset + delta.Y)
+			end
+		end
+	end)
+
+	connect(UserInputService.InputEnded, function(input)
+		if dragInput and (input == dragInput or input.UserInputType == Enum.UserInputType.MouseButton1) then
+			dragInput = nil
+		end
+	end)
+
+	return state
+end
+
+local circleDrag = makeDraggable(circle, circle)
+makeDraggable(titleBar, menu)
+
+---------------- Open / close animations ----------------
+local menuHome = menu.Position
+local busy = false
+
+local function openMenu()
+	if busy then return end
+	busy = true
+	menu.Position = circle.Position
+	menu.Visible = true
+	circle.Visible = false
+	tween(menu, 0.35, { Position = menuHome }, Enum.EasingStyle.Back)
+	tween(menuScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back).Completed:Wait()
+	busy = false
+end
+
+local function minimizeMenu()
+	if busy then return end
+	busy = true
+	clearSuggestions()
+	menuHome = menu.Position
+	tween(menu, 0.25, { Position = circle.Position }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tween(menuScale, 0.25, { Scale = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Wait()
+	menu.Visible = false
+	circle.Visible = true
+	circleScale.Scale = 0
+	tween(circleScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+	busy = false
+end
+
+local function destroyAll()
+	if busy then return end
+	busy = true
+	stopTeleport()
+	tween(menuScale, 0.25, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Wait()
+	for _, c in ipairs(connections) do
+		c:Disconnect()
+	end
+	gui:Destroy()
+	script:Destroy()
+end
+
+connect(circle.Activated, function()
+	if not circleDrag.moved then openMenu() end
+end)
+connect(minimizeButton.Activated, minimizeMenu)
+connect(closeButton.Activated, destroyAll)
+
+---------------- Title intro animation ----------------
+local intro = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.45),
+	Size = UDim2.new(0.8, 0, 0, 60),
+	BackgroundTransparency = 1,
+	Text = "TELEPORT MENU",
+	TextColor3 = WHITE,
+	TextStrokeTransparency = 0,
+	Font = Enum.Font.GothamBlack,
+	TextSize = 34,
+	MaxVisibleGraphemes = 0,
+}, gui)
+
+for i = 1, #intro.Text do
+	intro.MaxVisibleGraphemes = i
+	task.wait(0.07)
+end
+task.wait(0.8)
+tween(intro, 0.6, {
+	Position = UDim2.fromScale(0.5, 0.35),
+	TextTransparency = 1,
+	TextStrokeTransparency = 1,
+}).Completed:Wait()
+intro:Destroy()
+
+circle.Visible = true
+tween(circleScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
