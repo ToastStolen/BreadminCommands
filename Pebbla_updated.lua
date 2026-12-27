@@ -1,5 +1,4 @@
--- Rblx Phone
--- Put this in a LocalScript inside StarterPlayer > StarterPlayerScripts.
+-- Rblx Phone that has more than 10 apps 
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -9923,12 +9922,12 @@ openHome = function()
 	end)
 	local apps = {
 		{"Camera", "📷", Color3.fromRGB(70, 70, 80), openCamera},
-		{"Chess", "♞", Color3.fromRGB(70, 130, 80), openChess},
+		{"Chess", "♟️", Color3.fromRGB(70, 130, 80), openChess},
 		{"Muncher", "🤖", Color3.fromRGB(20, 70, 70), openMuncher},
 		{"Merge", "2+2", Color3.fromRGB(230, 150, 50), openMystery},
 		{"Paddles", "🏓", Color3.fromRGB(40, 60, 110), openPaddles},
 		{"Balloon", "🎈", Color3.fromRGB(60, 160, 200), openBalloon},
-		{"Neon Hop", "*", Color3.fromRGB(90, 50, 160), openNeonHop},
+		{"Neon Hop", "🔺", Color3.fromRGB(90, 50, 160), openNeonHop},
 		{"Moles", "🔨", Color3.fromRGB(70, 120, 60), openMole},
 		{"Hedgehog", "🦔", Color3.fromRGB(200, 90, 70), openHedgehog},
 		{"Maze", "▦", Color3.fromRGB(70, 80, 130), openMaze},
@@ -9951,23 +9950,23 @@ openHome = function()
 		{"Draw", "🎨", Color3.fromRGB(220, 90, 90), MORE.openDraw},
 		{"Album", "🖼", Color3.fromRGB(60, 120, 180), MORE.openAlbum},
 		{"Blocks", "⛏", Color3.fromRGB(80, 140, 60), MORE.openBlocks},
-		{"Articles", "Aa", Color3.fromRGB(50, 100, 170), MORE.openArticles},
-		{"Pet", "^_^", Color3.fromRGB(180, 130, 80), MORE.openPet},
-		{"Weather", "Sky", Color3.fromRGB(70, 150, 220), MORE.openWeather},
-		{"Stopwatch", "0:00", Color3.fromRGB(90, 100, 120), MORE.openStopwatch},
+		{"Articles", "📃", Color3.fromRGB(50, 100, 170), MORE.openArticles},
+		{"Pet", "🐱", Color3.fromRGB(180, 130, 80), MORE.openPet},
+		{"Weather", "⛅", Color3.fromRGB(70, 150, 220), MORE.openWeather},
+		{"Stopwatch", "⏱️", Color3.fromRGB(90, 100, 120), MORE.openStopwatch},
 		{"To-Do", "[x]", Color3.fromRGB(60, 140, 100), MORE.openTodo},
 		{"Tic Tac", "XO", Color3.fromRGB(150, 70, 90), MORE.openTicTac},
-		{"Dice", "D6", Color3.fromRGB(120, 90, 60), MORE.openDice},
+		{"Dice", "🎲", Color3.fromRGB(120, 90, 60), MORE.openDice},
 		{"RPS", "RPS", Color3.fromRGB(100, 80, 150), MORE.openRPS},
 		{"Reaction", "GO", Color3.fromRGB(190, 130, 30), MORE.openReaction},
-		{"Guess", "?", Color3.fromRGB(50, 120, 150), MORE.openGuess},
-		{"Lights", "ON", Color3.fromRGB(110, 110, 50), MORE.openLights},
-		{"Memory", "123", Color3.fromRGB(50, 70, 140), MORE.openSimon},
+		{"Guess", "❓", Color3.fromRGB(50, 120, 150), MORE.openGuess},
+		{"Lights", "💡", Color3.fromRGB(110, 110, 50), MORE.openLights},
+		{"Memory", "🔢", Color3.fromRGB(50, 70, 140), MORE.openSimon},
 		{"Tapper", "TAP", Color3.fromRGB(180, 70, 50), MORE.openTapper},
-		{"Arena 3D", "3D", Color3.fromRGB(90, 70, 60), MORE.openShooter},
+		{"Arena 3D", "Pew", Color3.fromRGB(90, 70, 60), MORE.openShooter},
 		{"Quest", "RPG", Color3.fromRGB(100, 70, 150), MORE.openQuest},
-		{"Sprint", "RUN", Color3.fromRGB(30, 140, 110), function() MORE.openRunner(false) end},
-		{"Turbo Zero", "GT", Color3.fromRGB(180, 40, 140), function() MORE.openRunner(true) end},
+		{"Sprint", "🏃", Color3.fromRGB(30, 140, 110), function() MORE.openRunner(false) end},
+		{"Turbo Zero", "🚘", Color3.fromRGB(180, 40, 140), function() MORE.openRunner(true) end},
 	}
 	local list = new("ScrollingFrame", {
 		Position = UDim2.fromOffset(0, 122), Size = UDim2.fromOffset(284, 384),
